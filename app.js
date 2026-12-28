@@ -34,7 +34,12 @@
     { key: "half", flip: false },
   ];
 
-  let mode = "daily", ratioMode = "half", flipped = false;
+  const DIFFS = {
+    normal: { label: "Normal", sigma: 4.5 },
+    hard: { label: "Hard", sigma: 3.0 },
+    extreme: { label: "Extreme", sigma: 2.0 },
+  };
+  let mode = "daily", ratioMode = "half", difficulty = "normal", flipped = false;
   let activeLeftFrac = 0.5, activeLabel = "50 / 50";
   let roundNum = 1, poly = [], lineX = 300, trueX = 300, revealed = false, dragging = false, lastResult = null;
 
@@ -112,13 +117,15 @@
     const seedSalt = ratioMode.split("").reduce((a, c) => a + c.charCodeAt(0), 0) + (flipped ? 97 : 0);
     const rand = seededRand(mode === "daily" ? day * 3571 + 41 + seedSalt : (Date.now() ^ (roundNum * 6311 + seedSalt)));
     const pts = [];
-    const n = 7 + Math.floor(rand() * 4);
+    const n = difficulty === "normal" ? 7 + Math.floor(rand() * 4) : 9 + Math.floor(rand() * 5);
     const cx = 300, cy = 170;
     for (let i = 0; i < n; i++) {
       const ang = (i / n) * Math.PI * 2;
-      const rx = 120 + rand() * 145;
-      const ry = 65 + rand() * 75;
-      const skew = Math.cos(ang) > 0 ? 1.15 : 0.78;
+      let rx = 120 + rand() * 145;
+      let ry = 65 + rand() * 75;
+      if (difficulty === "hard" && i % 2 === 1) { rx *= 0.62; ry *= 0.68; }
+      if (difficulty === "extreme" && i % 2 === 1) { rx *= 0.36; ry *= 0.42; }
+      const skew = Math.cos(ang) > 0 ? (difficulty === "extreme" ? 1.32 : 1.15) : (difficulty === "extreme" ? 0.68 : 0.78);
       pts.push([Math.max(36, Math.min(564, cx + Math.cos(ang) * rx * skew)), Math.max(32, Math.min(308, cy + Math.sin(ang) * ry))]);
     }
     resolveTarget(rand);
@@ -146,12 +153,16 @@
     ctx.closePath();
     ctx.clip();
 
-    // Left tint
-    ctx.fillStyle = "rgba(2,132,199,0.52)";
-    ctx.fillRect(0, 0, lineX, canvas.height);
-    // Right tint
-    ctx.fillStyle = "rgba(217,119,6,0.45)";
-    ctx.fillRect(lineX, 0, canvas.width - lineX, canvas.height);
+    // Left/Right tint (Extreme hides split color tint until reveal!)
+    if (difficulty === "extreme" && !revealed) {
+      ctx.fillStyle = "rgba(30,41,59,0.22)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.fillStyle = "rgba(2,132,199,0.52)";
+      ctx.fillRect(0, 0, lineX, canvas.height);
+      ctx.fillStyle = "rgba(217,119,6,0.45)";
+      ctx.fillRect(lineX, 0, canvas.width - lineX, canvas.height);
+    }
     ctx.restore();
 
     ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2.5;
@@ -193,9 +204,10 @@
     const leftPct = (polyArea(clipLeft(poly, lineX)) / total) * 100;
     const targetPct = activeLeftFrac * 100;
     const diff = Math.abs(leftPct - targetPct);
-    const score = Math.round(100 * Math.exp(-0.5 * (diff / 4.5) ** 2));
+    const sigma = DIFFS[difficulty].sigma;
+    const score = Math.round(100 * Math.exp(-0.5 * (diff / sigma) ** 2));
     const grade = gradeOf(score);
-    lastResult = { score, grade, label: activeLabel, leftPct: leftPct.toFixed(1), targetPct: targetPct.toFixed(1), diff: diff.toFixed(1) };
+    lastResult = { score, grade, label: `${activeLabel} · ${DIFFS[difficulty].label}`, leftPct: leftPct.toFixed(1), targetPct: targetPct.toFixed(1), diff: diff.toFixed(1) };
     draw();
     btnLock.classList.add("hidden"); btnNext.classList.remove("hidden");
     resultBox.innerHTML = `Score <strong>${score}/100 (${grade})</strong><br>Yours: ${leftPct.toFixed(1)}% / ${(100 - leftPct).toFixed(1)}% &middot; Target (${activeLabel}): ${targetPct.toFixed(1)}% / ${(100 - targetPct).toFixed(1)}% (off by ${diff.toFixed(1)}%)`;
@@ -204,6 +216,17 @@
     const st = loadStats();
     st.played += 1; st.total += score; st.best = Math.max(st.best, score); st.streak = score >= 70 ? st.streak + 1 : 0;
     saveStats(st);
+  });
+  document.querySelectorAll(".diff-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      difficulty = btn.dataset.diff;
+      document.querySelectorAll(".diff-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      makeShape();
+    });
   });
   document.querySelectorAll(".ratio-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

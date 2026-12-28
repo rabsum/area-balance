@@ -22,6 +22,10 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(1.25rem, 1rem + 1v
 .ratio-btn { min-height: 44px; min-width: 44px; padding: 6px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 0.76rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .ratio-btn:hover, .ratio-btn:focus-visible { border-color: var(--accent); outline: none; }
 .ratio-btn.active { background: var(--accent); border-color: var(--accent); color: #f0f9ff; }
+.diff-btn { min-height: 44px; min-width: 68px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 0.78rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.diff-btn.active[data-diff="normal"] { background: #1e293b; border-color: #1e293b; color: #fff; }
+.diff-btn.active[data-diff="hard"] { background: #d97706; border-color: #d97706; color: #fff; }
+.diff-btn.active[data-diff="extreme"] { background: #be123c; border-color: #be123c; color: #fff; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .btn { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 0.85rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
