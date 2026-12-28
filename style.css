@@ -18,11 +18,20 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(1.25rem, 1rem + 1v
 .pill strong { color: var(--ink); }
 .pill.accent { background: var(--accent); border-color: var(--accent); color: #f0f9ff; font-weight: 700; }
 .wrap { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 14px clamp(10px, 3vw, 20px) 20px; display: flex; flex-direction: column; gap: 12px; }
+.ratio-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.ratio-btn { min-height: 44px; min-width: 44px; padding: 6px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 0.76rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.ratio-btn:hover, .ratio-btn:focus-visible { border-color: var(--accent); outline: none; }
+.ratio-btn.active { background: var(--accent); border-color: var(--accent); color: #f0f9ff; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .btn { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 0.85rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.primary { background: var(--accent); color: #f0f9ff; border-color: var(--accent); font-weight: 700; }
 .hidden { display: none; }
 .stage-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px, 2.5vw, 18px); display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 8px 28px rgba(30,41,59,0.08); }
+.target-banner { margin: 0; text-align: center; font-family: var(--mono); font-size: 0.88rem; color: var(--muted); }
+.target-banner strong { color: var(--ink); font-size: 1rem; }
+.chip-l { color: #0369a1; font-weight: 700; }
+.chip-r { color: #b45309; font-weight: 700; }
 #stage { width: 100%; max-width: 640px; aspect-ratio: 600 / 340; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); background: #fbf8f1; cursor: ew-resize; touch-action: none; }
 .status { margin: 0; text-align: center; font-size: 0.92rem; color: var(--muted); }
 .result-box { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--wash); text-align: center; font-family: var(--mono); font-size: 0.9rem; }

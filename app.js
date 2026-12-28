@@ -8,11 +8,35 @@
   const btnLock = document.getElementById("btn-lock");
   const btnNext = document.getElementById("btn-next");
   const btnMode = document.getElementById("btn-mode");
+  const btnFlip = document.getElementById("btn-flip");
   const modePill = document.getElementById("mode-pill");
+  const ratioLabelEl = document.getElementById("ratio-label");
+  const chipLEl = document.getElementById("chip-l");
+  const chipREl = document.getElementById("chip-r");
   const GRADES = [["S", 95], ["A", 85], ["B", 70], ["C", 55], ["D", 40], ["F", 0]];
   const gradeOf = (s) => (GRADES.find((g) => s >= g[1]) || ["F"])[0];
 
-  let mode = "daily", roundNum = 1, poly = [], lineX = 300, trueX = 300, revealed = false, dragging = false, lastResult = null;
+  const PHI_INV = 2 / (1 + Math.sqrt(5)); // ~0.618034; 1 - PHI_INV ~0.381966
+  const RATIOS = {
+    half: { label: "50 / 50", revLabel: "50 / 50", left: 0.5, rev: false },
+    third: { label: "1 : 2", revLabel: "2 : 1", left: 1 / 3, rev: true },
+    quarter: { label: "1 : 3", revLabel: "3 : 1", left: 0.25, rev: true },
+    "two-fifths": { label: "2 : 3", revLabel: "3 : 2", left: 0.4, rev: true },
+    golden: { label: "Golden (1:φ)", revLabel: "Golden (φ:1)", left: 1 - PHI_INV, rev: true },
+    fifth: { label: "1 : 4", revLabel: "4 : 1", left: 0.2, rev: true },
+  };
+  const MIX_POOL = [
+    { key: "fifth", flip: false }, { key: "fifth", flip: true },
+    { key: "quarter", flip: false }, { key: "quarter", flip: true },
+    { key: "third", flip: false }, { key: "third", flip: true },
+    { key: "golden", flip: false }, { key: "golden", flip: true },
+    { key: "two-fifths", flip: false }, { key: "two-fifths", flip: true },
+    { key: "half", flip: false },
+  ];
+
+  let mode = "daily", ratioMode = "half", flipped = false;
+  let activeLeftFrac = 0.5, activeLabel = "50 / 50";
+  let roundNum = 1, poly = [], lineX = 300, trueX = 300, revealed = false, dragging = false, lastResult = null;
 
   function seededRand(seed) {
     let s = (seed >>> 0) || 1;
@@ -52,9 +76,41 @@
     return out;
   }
 
+  function solveCutX(pts, targetLeftFrac) {
+    const total = polyArea(pts);
+    let lo = Math.min(...pts.map((p) => p[0]));
+    let hi = Math.max(...pts.map((p) => p[0]));
+    for (let it = 0; it < 34; it++) {
+      const mid = (lo + hi) / 2;
+      if (polyArea(clipLeft(pts, mid)) < total * targetLeftFrac) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function resolveTarget(rand) {
+    if (ratioMode === "mix") {
+      const pick = MIX_POOL[Math.floor(rand() * MIX_POOL.length)];
+      const spec = RATIOS[pick.key];
+      activeLeftFrac = pick.flip ? 1 - spec.left : spec.left;
+      activeLabel = pick.flip ? spec.revLabel : spec.label;
+      btnFlip.disabled = true;
+    } else {
+      const spec = RATIOS[ratioMode];
+      const useFlip = spec.rev && flipped;
+      activeLeftFrac = useFlip ? 1 - spec.left : spec.left;
+      activeLabel = useFlip ? spec.revLabel : spec.label;
+      btnFlip.disabled = !spec.rev;
+    }
+    const lp = Math.round(activeLeftFrac * 100);
+    ratioLabelEl.textContent = activeLabel;
+    chipLEl.textContent = `Left ${lp}%`;
+    chipREl.textContent = `Right ${100 - lp}%`;
+  }
+
   function makeShape() {
     const day = Math.floor(Date.now() / 86400000);
-    const rand = seededRand(mode === "daily" ? day * 3571 + 41 : (Date.now() ^ (roundNum * 6311)));
+    const seedSalt = ratioMode.split("").reduce((a, c) => a + c.charCodeAt(0), 0) + (flipped ? 97 : 0);
+    const rand = seededRand(mode === "daily" ? day * 3571 + 41 + seedSalt : (Date.now() ^ (roundNum * 6311 + seedSalt)));
     const pts = [];
     const n = 7 + Math.floor(rand() * 4);
     const cx = 300, cy = 170;
@@ -65,17 +121,18 @@
       const skew = Math.cos(ang) > 0 ? 1.15 : 0.78;
       pts.push([Math.max(36, Math.min(564, cx + Math.cos(ang) * rx * skew)), Math.max(32, Math.min(308, cy + Math.sin(ang) * ry))]);
     }
-    const total = polyArea(pts);
-    let lo = 36, hi = 564;
-    for (let it = 0; it < 30; it++) {
-      const mid = (lo + hi) / 2;
-      if (polyArea(clipLeft(pts, mid)) < total * 0.5) lo = mid; else hi = mid;
-    }
-    poly = pts; trueX = (lo + hi) / 2; lineX = 300;
+    resolveTarget(rand);
+    poly = pts;
+    const minX = Math.min(...pts.map((p) => p[0]));
+    const maxX = Math.max(...pts.map((p) => p[0]));
+    trueX = solveCutX(pts, activeLeftFrac);
+    lineX = (minX + maxX) / 2;
     revealed = false;
     resultBox.classList.add("hidden");
     btnLock.classList.remove("hidden"); btnNext.classList.add("hidden");
-    statusEl.textContent = "Drag left/right until the left and right shaded areas match 50 / 50.";
+    const lp = (activeLeftFrac * 100).toFixed(1).replace(/\.0$/, "");
+    const rp = ((1 - activeLeftFrac) * 100).toFixed(1).replace(/\.0$/, "");
+    statusEl.textContent = `Slide the line for a ${activeLabel} split (${lp}% blue / ${rp}% amber).`;
     draw();
   }
 
@@ -104,7 +161,9 @@
 
     if (revealed) {
       ctx.strokeStyle = "#15803d"; ctx.lineWidth = 4; ctx.setLineDash([7, 5]);
-      ctx.beginPath(); ctx.moveTo(trueX, 16); ctx.lineTo(trueX, canvas.height - 16); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(trueX, 24); ctx.lineTo(trueX, canvas.height - 16); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#15803d"; ctx.font = "bold 12px Consolas, monospace"; ctx.textAlign = "center";
+      ctx.fillText(`TRUE ${Math.round(activeLeftFrac * 100)}/${100 - Math.round(activeLeftFrac * 100)}`, Math.max(52, Math.min(canvas.width - 52, trueX)), 16);
     }
 
     ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 4;
@@ -132,18 +191,45 @@
     revealed = true; roundNum += 1;
     const total = polyArea(poly);
     const leftPct = (polyArea(clipLeft(poly, lineX)) / total) * 100;
-    const diff = Math.abs(leftPct - 50);
+    const targetPct = activeLeftFrac * 100;
+    const diff = Math.abs(leftPct - targetPct);
     const score = Math.round(100 * Math.exp(-0.5 * (diff / 4.5) ** 2));
     const grade = gradeOf(score);
-    lastResult = { score, grade, leftPct: leftPct.toFixed(1) };
+    lastResult = { score, grade, label: activeLabel, leftPct: leftPct.toFixed(1), targetPct: targetPct.toFixed(1), diff: diff.toFixed(1) };
     draw();
     btnLock.classList.add("hidden"); btnNext.classList.remove("hidden");
-    resultBox.innerHTML = `Score <strong>${score}/100 (${grade})</strong><br>Split: ${leftPct.toFixed(1)}% / ${(100 - leftPct).toFixed(1)}% &middot; Green dashed line = true 50/50`;
+    resultBox.innerHTML = `Score <strong>${score}/100 (${grade})</strong><br>Yours: ${leftPct.toFixed(1)}% / ${(100 - leftPct).toFixed(1)}% &middot; Target (${activeLabel}): ${targetPct.toFixed(1)}% / ${(100 - targetPct).toFixed(1)}% (off by ${diff.toFixed(1)}%)`;
     resultBox.classList.remove("hidden");
-    statusEl.textContent = diff <= 1.5 ? "Dead-center equilibrium!" : "Notice how wider lobes outweigh tall narrow spikes.";
+    statusEl.textContent = diff <= 1.5 ? "Pinpoint balance!" : "Notice how wider lobes carry far more mass than narrow spikes.";
     const st = loadStats();
     st.played += 1; st.total += score; st.best = Math.max(st.best, score); st.streak = score >= 70 ? st.streak + 1 : 0;
     saveStats(st);
+  });
+  document.querySelectorAll(".ratio-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ratioMode = btn.dataset.ratio;
+      flipped = false;
+      document.querySelectorAll(".ratio-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      makeShape();
+    });
+  });
+  btnFlip.addEventListener("click", () => {
+    if (ratioMode === "half" || ratioMode === "mix") return;
+    flipped = !flipped;
+    if (!revealed) {
+      resolveTarget(() => 0);
+      trueX = solveCutX(poly, activeLeftFrac);
+      const lp = (activeLeftFrac * 100).toFixed(1).replace(/\.0$/, "");
+      const rp = ((1 - activeLeftFrac) * 100).toFixed(1).replace(/\.0$/, "");
+      statusEl.textContent = `Flipped! Slide for a ${activeLabel} split (${lp}% blue / ${rp}% amber).`;
+      draw();
+    } else {
+      makeShape();
+    }
   });
   btnNext.addEventListener("click", makeShape);
   btnMode.addEventListener("click", () => {
@@ -154,8 +240,8 @@
   });
   document.getElementById("btn-share").addEventListener("click", () => {
     const txt = lastResult
-      ? `Area Balance — ${lastResult.score}/100 (${lastResult.grade}) · ${lastResult.leftPct}/${(100 - Number(lastResult.leftPct)).toFixed(1)}\nhttps://rabsum.github.io/area-balance/`
-      : `Area Balance — 50/50 shape balancing game\nhttps://rabsum.github.io/area-balance/`;
+      ? `Area Balance (${lastResult.label}) — ${lastResult.score}/100 (${lastResult.grade}) · ${lastResult.leftPct}/${(100 - Number(lastResult.leftPct)).toFixed(1)} (target ${lastResult.targetPct}%)\nhttps://rabsum.github.io/area-balance/`
+      : `Area Balance — Visual area proportion game (50/50, 1:2, 1:3, 2:3, Golden, 1:4, Mix)\nhttps://rabsum.github.io/area-balance/`;
     navigator.clipboard?.writeText(txt).then(() => { statusEl.textContent = "Result copied to clipboard!"; }, () => {});
   });
 
